@@ -18,41 +18,65 @@ const deploymentEnvironmentInputName = 'deployment_environment';
 const productionBranchInputName = 'production_branch';
 const dataApiLocationInputName = 'data_api_location';
 
+const deploymentClient = "mcr.microsoft.com/appsvc/staticappsclient:stable";
+const containerWorkingDir = "/working_dir";
+
 async function run() {
     const envVarFilePath: string = path.join(__dirname, 'env.list');
 
     try {
         tl.setResourcePath(path.join(__dirname, 'task.json'));
 
-        var bash: trm.ToolRunner = tl.tool(tl.which('bash', true));
+        const workingDirectory: string = await createDockerEnvVarFile(envVarFilePath);
 
-        var scriptPath: string = path.join(__dirname, 'launch-docker.sh');
+        const dockerPath: string = tl.which('docker', false);
+        if (!dockerPath) {
+            throw new Error(tl.loc('DockerNotFound', deploymentClient));
+        }
 
-        var taskWorkingDirectory: string = path.dirname(scriptPath);
+        if (process.platform === 'win32') {
+            verifyDockerUsesLinuxContainers(dockerPath);
+        }
 
-        tl.mkdirP(taskWorkingDirectory);
-        tl.cd(taskWorkingDirectory);
-
-        bash.arg(scriptPath);
-
-        bash.line(tl.getInput('args', false));
-
-        await createDockerEnvVarFile(envVarFilePath);
+        const docker: trm.ToolRunner = tl.tool(dockerPath);
+        docker.arg([
+            'run',
+            '--env-file', envVarFilePath,
+            '--pull=always',
+            '-v', `${workingDirectory}:${containerWorkingDir}`,
+            deploymentClient,
+            './bin/staticsites/StaticSitesClient', 'run'
+        ]);
 
         const options = {
             failOnStdErr: false
         };
 
-        await bash.exec(<any>options);
+        await docker.exec(<any>options);
         tl.setResult(tl.TaskResult.Succeeded, null);
     } catch (err) {
         tl.setResult(tl.TaskResult.Failed, err);
     } finally {
-        await fs.promises.unlink(envVarFilePath).catch(() => tl.warning("Unable to delete env file"));
+        await fs.promises.unlink(envVarFilePath).catch((err: NodeJS.ErrnoException) => {
+            if (err.code !== 'ENOENT') {
+                tl.warning("Unable to delete env file");
+            }
+        });
     }
 }
 
-async function createDockerEnvVarFile(envVarFilePath: string) {
+function verifyDockerUsesLinuxContainers(dockerPath: string) {
+    // The deployment client is a Linux image; Docker on Windows must run in Linux-container mode.
+    // If the daemon can't be queried, let `docker run` report its own error.
+    const result = tl.execSync(dockerPath, ['version', '--format', '{{.Server.Os}}'], <any>{ silent: true });
+    const serverOs: string = (result.stdout || '').trim().toLowerCase();
+
+    if (result.code === 0 && serverOs && serverOs !== 'linux') {
+        throw new Error(tl.loc('DockerNotLinuxContainers', serverOs, deploymentClient));
+    }
+}
+
+async function createDockerEnvVarFile(envVarFilePath: string): Promise<string> {
     var variableString: string = ""
 
     const systemVariableNames: Set<string> = new Set<string>();
@@ -97,9 +121,6 @@ async function createDockerEnvVarFile(envVarFilePath: string) {
 
     const verbose = inputVerbose === true ? true : (inputVerbose === false ? false : systemVerbose === true);
 
-    const deploymentClient = "mcr.microsoft.com/appsvc/staticappsclient:stable";
-    const containerWorkingDir = "/working_dir";
-
     addInputStringToString("APP_LOCATION", appLocation, appLocationInputName);
     addInputStringToString("APP_BUILD_COMMAND", appBuildCommand, appBuildCommandInputName);
     addInputStringToString("OUTPUT_LOCATION", outputLocation, outputLocationInputName);
@@ -120,10 +141,6 @@ async function createDockerEnvVarFile(envVarFilePath: string) {
     addInputStringToString("DEPLOYMENT_TOKEN", apiToken, apiTokenInputName);
     addInputStringToString("AZURE_ACCESS_TOKEN", accessToken, accessTokenInputName);
     addInputStringToString("DEFAULT_HOSTNAME", defaultHostname, defaultHostnameInputName);
-    
-    process.env['SWA_DEPLOYMENT_CLIENT'] = deploymentClient;
-    process.env['SWA_WORKING_DIR'] = workingDirectory;
-    process.env['SWA_WORKSPACE_DIR'] = containerWorkingDir;
 
     addSystemVariableToString("GITHUB_WORKSPACE", "");
     addSystemVariableToString("DEPLOYMENT_PROVIDER", "DevOps");
@@ -156,6 +173,8 @@ async function createDockerEnvVarFile(envVarFilePath: string) {
     });
 
     await fs.promises.writeFile(envVarFilePath, variableString);
+
+    return workingDirectory;
 }
 
 function getNullableBooleanFromString(boolString: string): boolean {

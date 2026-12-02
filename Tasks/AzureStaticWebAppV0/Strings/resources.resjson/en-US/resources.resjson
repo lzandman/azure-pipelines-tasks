@@ -1,6 +1,6 @@
 {
   "loc.friendlyName": "Deploy Azure Static Web App",
-  "loc.helpMarkDown": "[Learn more about Azure Static Web Apps](https://aka.ms/swadocs)",
+  "loc.helpMarkDown": "[Learn more about Azure Static Web Apps](https://aka.ms/swadocs). Requires the Docker CLI on the agent. On Windows agents, Docker must run Linux containers (for example Docker Desktop or Docker Engine with WSL2).",
   "loc.description": "[PREVIEW] Build and deploy an Azure Static Web App",
   "loc.instanceNameFormat": "Static Web App: $(message)",
   "loc.input.label.cwd": "Working directory",
@@ -40,5 +40,7 @@
   "loc.input.label.azure_access_token": "Azure Access Token",
   "loc.input.help.azure_access_token": "Access Token used for deployment. Not required if passed as a variable",
   "loc.input.label.default_hostname": "Default Hostname",
-  "loc.input.help.default_hostname": "Default hostname for deployment. Not required if passed as an environment variable"
+  "loc.input.help.default_hostname": "Default hostname for deployment. Not required if passed as an environment variable",
+  "loc.messages.DockerNotFound": "Docker CLI not found. This task runs the Linux container %s. On Windows agents, install Docker Desktop (or Docker Engine with WSL2) in Linux-container mode and make sure docker is on the PATH.",
+  "loc.messages.DockerNotLinuxContainers": "Docker is running %s containers, but this task runs the Linux container %s. Switch Docker to Linux-container mode."
 }

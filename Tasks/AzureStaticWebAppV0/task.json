@@ -5,7 +5,7 @@
   "description": "[PREVIEW] Build and deploy an Azure Static Web App",
   "author": "Microsoft Corporation",
   "helpUrl": "https://aka.ms/swadocs",
-  "helpMarkDown": "[Learn more about Azure Static Web Apps](https://aka.ms/swadocs)",
+  "helpMarkDown": "[Learn more about Azure Static Web Apps](https://aka.ms/swadocs). Requires the Docker CLI on the agent. On Windows agents, Docker must run Linux containers (for example Docker Desktop or Docker Engine with WSL2).",
   "category": "Utility",
   "visibility": [
     "Build",
@@ -14,7 +14,7 @@
   "demands": [],
   "version": {
     "Major": 0,
-    "Minor": 283,
+    "Minor": 284,
     "Patch": 0
   },
   "preview": true,
@@ -195,5 +195,9 @@
       "target": "index.js",
       "argumentFormat": ""
     }
+  },
+  "messages": {
+    "DockerNotFound": "Docker CLI not found. This task runs the Linux container %s. On Windows agents, install Docker Desktop (or Docker Engine with WSL2) in Linux-container mode and make sure docker is on the PATH.",
+    "DockerNotLinuxContainers": "Docker is running %s containers, but this task runs the Linux container %s. Switch Docker to Linux-container mode."
   }
 }
