@@ -11,6 +11,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@types/mocha": "^5.2.7",
     "@types/node": "^24.10.0",
     "agent-base": "6.0.2",
     "azure-pipelines-task-lib": "^5.281.1",
